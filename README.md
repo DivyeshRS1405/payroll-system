@@ -1,201 +1,195 @@
 # Payroll Management System
 
-A backend-driven Payroll Management System built with Spring Boot, Spring Security (JWT), Spring Data JPA and PostgreSQL. A lightweight HTML/CSS/JS frontend is included so the whole thing runs as one deployable app.
+A Payroll Management System developed using Spring Boot and PostgreSQL to automate employee payroll operations. This project includes employee management, department management, attendance tracking, leave management, payroll generation, and JWT-based authentication.
 
-Built as a learning / portfolio project — layered architecture, clean code, and standard Spring Boot conventions.
+The main objective of this project was to understand how a real backend application is developed using Spring Boot by following a layered architecture and REST API design.
 
 ---
 
-## Tech Stack
+## Features
+
+- User Registration and Login using JWT Authentication
+- Role Based Authorization (Admin & Employee)
+- Employee Management (CRUD)
+- Department Management (CRUD)
+- Attendance Management
+- Leave Request and Approval System
+- Payroll Generation
+- Payslip Generation
+- Dashboard with Employee Statistics
+- Swagger API Documentation
+
+---
+
+## Technologies Used
 
 - Java 21
-- Spring Boot 3.3
-- Spring Data JPA / Hibernate
+- Spring Boot
+- Spring Security
+- JWT Authentication
+- Spring Data JPA
+- Hibernate
 - PostgreSQL
-- Spring Security + JWT (jjwt)
 - Maven
 - Lombok
-- Bean Validation (Jakarta Validation)
-- Swagger / OpenAPI (springdoc)
-- Plain HTML, CSS, vanilla JavaScript (frontend)
-- JUnit 5 + Mockito (tests)
+- Swagger OpenAPI
+- HTML
+- CSS
+- JavaScript
 
 ---
 
 ## Project Structure
 
 ```
-src/main/java/com/payroll/payrollsystem/
-├── controller/    REST API endpoints
-├── service/       Business logic
-├── repository/    Spring Data JPA interfaces
-├── entity/        JPA entities (DB tables)
-├── dto/           Request/response objects
-├── exception/     Custom exceptions + global handler
-├── config/        Swagger config
-└── security/      JWT filter, security config, user details service
+src
+ ├── controller
+ ├── service
+ ├── repository
+ ├── entity
+ ├── dto
+ ├── security
+ ├── exception
+ ├── config
+ └── resources
+```
 
-src/main/resources/
-├── application.properties
-└── static/        Frontend (HTML/CSS/JS)
-    ├── index.html      Login page
-    ├── register.html   Registration page
-    ├── css/style.css
-    ├── js/api.js       Fetch wrapper + auth helpers
-    ├── js/layout.js    Sidebar/topbar builder
-    └── pages/          Dashboard, Employees, Departments, Attendance, Leaves, Payroll
+The project follows a layered architecture where each layer has its own responsibility.
+
+---
+
+## Database
+
+Database Used
+
+PostgreSQL
+
+Database Name
+
+```
+payroll_db
 ```
 
 ---
 
-## Modules Implemented
+## How to Run
 
-| Module | Description |
-|---|---|
-| Authentication | Register/login with JWT, roles: `ADMIN`, `EMPLOYEE` |
-| Employee Management | CRUD for employee records |
-| Department Management | CRUD for departments (admin only) |
-| Attendance | Mark daily attendance (Present/Absent/Half Day), view history |
-| Leave Management | Apply for leave, admin approve/reject |
-| Payroll Calculation | Auto-calculates salary from attendance (deducts per absent day) |
-| Payslip Generation | View a generated payroll record as a payslip, printable |
-| Admin Dashboard | Summary stats: employee count, pending leaves, today's attendance, monthly payroll total |
-| Reports | Monthly payroll report across all employees |
+Clone the repository
 
----
+```
+git clone https://github.com/DivyeshRS1405/payroll-system.git
+```
 
-## How Payroll Is Calculated
+Open the project in Eclipse or IntelliJ.
 
-For a given employee + month:
+Create PostgreSQL database
 
-1. Get total days in that month (e.g. 31 for January).
-2. Per-day salary = `baseSalary / totalDaysInMonth`.
-3. Deductions = `perDaySalary * numberOfAbsentDays`.
-4. Net Salary = `baseSalary - deductions + allowances`.
-
-This is intentionally simple (fresher-level, not a full statutory payroll engine with PF/tax/etc.) but demonstrates the core logic clearly, and it's covered by unit tests in `PayrollServiceTest`.
-
----
-
-## Setup Instructions
-
-### 1. Prerequisites
-- JDK 21
-- Maven (or use your IDE's bundled Maven)
-- PostgreSQL running locally
-
-### 2. Create the database
-```sql
+```
 CREATE DATABASE payroll_db;
 ```
 
-### 3. Configure `application.properties`
-Located at `src/main/resources/application.properties`. Update the username/password:
-```properties
-spring.datasource.username=postgres
-spring.datasource.password=yourpassword
-```
-
-### 4. Run the app
-
-**From Eclipse:**
-1. `File → Import → Maven → Existing Maven Projects` → select the extracted `payroll-system` folder.
-2. Wait for Maven to download dependencies.
-3. Right-click `PayrollSystemApplication.java` → `Run As → Java Application`.
-
-**From terminal:**
-```bash
-mvn spring-boot:run
-```
-
-The app starts on `http://localhost:8080`.
-
-### 5. Open the app
-- Frontend: `http://localhost:8080/index.html`
-- Swagger API docs: `http://localhost:8080/swagger-ui.html`
-
----
-
-## Using the App
-
-1. Go to `/register.html`, create an **ADMIN** account.
-2. Log in — you'll land on the Admin Dashboard.
-3. Create a Department first (Employees need a department).
-4. Add Employees.
-5. Mark Attendance for employees across a few days.
-6. Generate Payroll for an employee for a given month — it will calculate based on their attendance.
-7. Click "View Payslip" to see the generated payslip.
-8. Try applying for leave and approving/rejecting it.
-
----
-
-## API Overview
-
-All endpoints are prefixed with `/api`. JWT token must be sent as `Authorization: Bearer <token>` for protected routes (everything except `/api/auth/**`).
-
-| Method | Endpoint | Role |
-|---|---|---|
-| POST | `/api/auth/register` | Public |
-| POST | `/api/auth/login` | Public |
-| GET/POST/PUT/DELETE | `/api/departments` | ADMIN |
-| GET/POST/PUT/DELETE | `/api/employees` | Authenticated |
-| POST/GET/PUT | `/api/attendance` | Authenticated |
-| POST/GET | `/api/leaves` | Authenticated |
-| PUT | `/api/leaves/{id}/approve`, `/reject` | ADMIN |
-| POST | `/api/payroll/generate` | ADMIN |
-| GET | `/api/payroll/employee/{id}`, `/api/payroll/{id}/payslip` | Authenticated |
-| GET | `/api/admin/dashboard` | Authenticated |
-
-Full interactive docs available at `/swagger-ui.html` once the app is running.
-
----
-
-## Known Simplifications (good talking points for interviews)
-
-- `ddl-auto=update` is used for convenience in dev — a real production system would use Flyway/Liquibase migrations instead.
-- The JWT secret is in `application.properties` for simplicity — in production this should come from an environment variable or a secrets manager.
-- There's no direct link between a logged-in `EMPLOYEE` user account and their `Employee` record yet (the `Employee.user` field exists for this, but the register flow doesn't auto-link them). A natural next step: when an employee registers, either auto-create their `Employee` row or let an admin link an existing employee to a login.
-- Payroll calculation is simplified (no tax slabs, PF, HRA breakdown) — kept intentionally basic to focus on the core CRUD + calculation flow.
-- No pagination on list endpoints yet — fine for small datasets, but a real system would paginate `/api/employees`, `/api/attendance`, etc.
-
----
-
-## Running Tests
-
-```bash
-mvn test
-```
-
-`PayrollServiceTest` covers the salary calculation logic (deduction for absences, allowances added correctly) using Mockito to mock the repository layer.
-
----
-
-## Suggested Git Commit History
-
-If you want your commit history to look incremental (recommended for a portfolio repo):
+Update your database username and password inside
 
 ```
-chore: initial project setup with layered architecture and DB config
-feat: implement JWT authentication with register/login and role-based security
-feat: add department management CRUD
-feat: add employee management CRUD
-feat: add attendance marking and history
-feat: add leave application and approval workflow
-feat: add payroll calculation engine based on attendance
-feat: add payslip retrieval endpoint
-feat: add admin dashboard summary endpoint
-feat: add frontend pages for all modules
-test: add unit tests for payroll calculation
-docs: add README with setup instructions
+src/main/resources/application.properties
+```
+
+Run
+
+```
+PayrollSystemApplication.java
+```
+
+Application will start on
+
+```
+http://localhost:8080
 ```
 
 ---
 
-## Roadmap / Ideas to Extend This Further
+## API Documentation
 
-- Link login accounts to employee records (true employee self-service)
-- Add pagination + filtering on list endpoints
-- Export payslip as PDF
-- Add monthly/yearly reports with charts
-- Dockerize (Dockerfile + docker-compose with Postgres)
-- Deploy backend to Render/Railway and package frontend separately (or as a WebView) if wrapping for mobile via Play Store
+Swagger UI
+
+```
+http://localhost:8080/swagger-ui.html
+```
+
+---
+
+## Modules
+
+### Authentication
+
+- Register User
+- Login User
+- JWT Token Generation
+
+### Employee
+
+- Add Employee
+- Update Employee
+- Delete Employee
+- View Employee
+
+### Department
+
+- Add Department
+- Update Department
+- Delete Department
+
+### Attendance
+
+- Mark Attendance
+- View Attendance History
+
+### Leave
+
+- Apply Leave
+- Approve Leave
+- Reject Leave
+
+### Payroll
+
+- Generate Payroll
+- View Payslip
+
+---
+
+## Payroll Calculation
+
+The payroll is generated based on employee attendance.
+
+Calculation Logic
+
+```
+Per Day Salary = Monthly Salary / Total Days
+
+Deduction = Per Day Salary × Absent Days
+
+Net Salary = Monthly Salary - Deduction + Allowances
+```
+
+---
+
+## Future Improvements
+
+- Export Payslip as PDF
+- Email Notification
+- Employee Profile Management
+- Docker Support
+- Cloud Deployment
+- Monthly Reports
+- Pagination
+- Search & Filter
+
+---
+
+## Author
+
+Divyesh Sonawane
+
+GitHub
+
+https://github.com/DivyeshRS1405
