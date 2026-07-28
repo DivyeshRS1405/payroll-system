@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Leave Requests - Payroll System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+    <div class="sidebar" id="sidebar"></div>
+
+    <div class="main-content">
+        <div class="topbar">
+            <h1>Leave Requests</h1>
+            <div class="user-badge" id="userBadge"></div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <h3>Apply for Leave</h3>
+            </div>
+            <form id="applyForm" style="display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 1; min-width: 180px;">
+                    <label for="employeeId">Employee</label>
+                    <select id="employeeId" required></select>
+                </div>
+                <div class="form-group" style="min-width: 140px;">
+                    <label for="leaveType">Leave Type</label>
+                    <select id="leaveType">
+                        <option value="SICK">Sick</option>
+                        <option value="CASUAL">Casual</option>
+                        <option value="EARNED">Earned</option>
+                    </select>
+                </div>
+                <div class="form-group" style="min-width: 150px;">
+                    <label for="fromDate">From</label>
+                    <input type="date" id="fromDate" required>
+                </div>
+                <div class="form-group" style="min-width: 150px;">
+                    <label for="toDate">To</label>
+                    <input type="date" id="toDate" required>
+                </div>
+                <div class="form-group" style="flex: 1; min-width: 180px;">
+                    <label for="reason">Reason</label>
+                    <input type="text" id="reason">
+                </div>
+                <div class="form-group">
+                    <button type="submit" class="btn-primary">Apply</button>
+                </div>
+            </form>
+            <p class="error-msg" id="formError"></p>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <h3>All Leave Requests</h3>
+            </div>
+            <table>
+                <thead>
+                <tr>
+                    <th>Employee</th>
+                    <th>Type</th>
+                    <th>From</th>
+                    <th>To</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="leaveTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/layout.js"></script>
+<script>
+    requireLogin();
+    renderLayout("leaves");
+
+    async function loadEmployeesIntoSelect() {
+        const employees = await apiRequest("/employees");
+        document.getElementById("employeeId").innerHTML =
+            employees.map(e => `<option value="${e.id}">${e.fullName}</option>`).join("");
+    }
+
+    async function loadLeaves() {
+        const tbody = document.getElementById("leaveTableBody");
+        try {
+            const leaves = await apiRequest("/leaves");
+            if (leaves.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">No leave requests yet</div></td></tr>`;
+                return;
+            }
+            tbody.innerHTML = leaves.map(l => `
+                <tr>
+                    <td>${l.employeeName}</td>
+                    <td>${l.leaveType}</td>
+                    <td>${l.fromDate}</td>
+                    <td>${l.toDate}</td>
+                    <td>${l.reason || "-"}</td>
+                    <td><span class="badge badge-${l.status.toLowerCase()}">${l.status}</span></td>
+                    <td>
+                        ${l.status === "PENDING" ? `
+                            <button class="btn-secondary" onclick="approveLeave(${l.id})">Approve</button>
+                            <button class="btn-danger" onclick="rejectLeave(${l.id})">Reject</button>
+                        ` : "-"}
+                    </td>
+                </tr>
+            `).join("");
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">${err.message}</div></td></tr>`;
+        }
+    }
+
+    async function approveLeave(id) {
+        try {
+            await apiRequest(`/leaves/${id}/approve`, "PUT");
+            loadLeaves();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    async function rejectLeave(id) {
+        try {
+            await apiRequest(`/leaves/${id}/reject`, "PUT");
+            loadLeaves();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    document.getElementById("applyForm").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const errorMsg = document.getElementById("formError");
+        errorMsg.style.display = "none";
+
+        const payload = {
+            employeeId: parseInt(document.getElementById("employeeId").value),
+            leaveType: document.getElementById("leaveType").value,
+            fromDate: document.getElementById("fromDate").value,
+            toDate: document.getElementById("toDate").value,
+            reason: document.getElementById("reason").value
+        };
+
+        try {
+            await apiRequest("/leaves", "POST", payload);
+            document.getElementById("applyForm").reset();
+            loadLeaves();
+        } catch (err) {
+            errorMsg.textContent = err.message;
+            errorMsg.style.display = "block";
+        }
+    });
+
+    loadEmployeesIntoSelect();
+    loadLeaves();
+</script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>My Portal - Payroll System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+    <div style="width: 220px; background: #1e3a5f; color: white; padding: 20px 0;">
+        <h2 style="padding: 0 20px 20px 20px; border-bottom: 1px solid #325178; font-size: 17px;">
+            Payroll System
+        </h2>
+    </div>
+
+    <div class="main-content">
+        <div class="topbar">
+            <h1>Employee Portal</h1>
+            <div class="user-badge" id="userBadge"></div>
+        </div>
+
+        <div class="panel">
+            <p style="font-size: 13px; color: #666; line-height: 1.6;">
+                Welcome! You're logged in as an <strong>Employee</strong>.
+                This basic view lets you apply for leave. Ask your Admin to view your attendance
+                and payslip records, or extend this page to pull your own employee record
+                (matching this login's email to an Employee row) as a next step.
+            </p>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <h3>Apply for Leave</h3>
+            </div>
+            <form id="applyForm" style="display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 1; min-width: 180px;">
+                    <label for="employeeId">Your Name</label>
+                    <select id="employeeId" required></select>
+                </div>
+                <div class="form-group" style="min-width: 140px;">
+                    <label for="leaveType">Leave Type</label>
+                    <select id="leaveType">
+                        <option value="SICK">Sick</option>
+                        <option value="CASUAL">Casual</option>
+                        <option value="EARNED">Earned</option>
+                    </select>
+                </div>
+                <div class="form-group" style="min-width: 150px;">
+                    <label for="fromDate">From</label>
+                    <input type="date" id="fromDate" required>
+                </div>
+                <div class="form-group" style="min-width: 150px;">
+                    <label for="toDate">To</label>
+                    <input type="date" id="toDate" required>
+                </div>
+                <div class="form-group" style="flex: 1; min-width: 180px;">
+                    <label for="reason">Reason</label>
+                    <input type="text" id="reason">
+                </div>
+                <div class="form-group">
+                    <button type="submit" class="btn-primary">Apply</button>
+                </div>
+            </form>
+            <p class="error-msg" id="formError"></p>
+        </div>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+    requireLogin();
+    document.getElementById("userBadge").innerHTML = `
+        ${getEmail()} (${getRole()})
+        <button class="btn-secondary" onclick="logout()" style="margin-left: 10px;">Logout</button>
+    `;
+
+    async function loadEmployees() {
+        const employees = await apiRequest("/employees");
+        document.getElementById("employeeId").innerHTML =
+            employees.map(e => `<option value="${e.id}">${e.fullName}</option>`).join("");
+    }
+
+    document.getElementById("applyForm").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const errorMsg = document.getElementById("formError");
+        errorMsg.style.display = "none";
+
+        const payload = {
+            employeeId: parseInt(document.getElementById("employeeId").value),
+            leaveType: document.getElementById("leaveType").value,
+            fromDate: document.getElementById("fromDate").value,
+            toDate: document.getElementById("toDate").value,
+            reason: document.getElementById("reason").value
+        };
+
+        try {
+            await apiRequest("/leaves", "POST", payload);
+            document.getElementById("applyForm").reset();
+            alert("Leave request submitted!");
+        } catch (err) {
+            errorMsg.textContent = err.message;
+            errorMsg.style.display = "block";
+        }
+    });
+
+    loadEmployees();
+</script>
+</body>
+</html>

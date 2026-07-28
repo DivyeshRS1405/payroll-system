@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard - Payroll System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+    <div class="sidebar" id="sidebar"></div>
+
+    <div class="main-content">
+        <div class="topbar">
+            <h1>Admin Dashboard</h1>
+            <div class="user-badge" id="userBadge"></div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid">
+            <div class="empty-state">Loading dashboard...</div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <h3>Quick Links</h3>
+            </div>
+            <p style="font-size: 13px; color: #666;">
+                Use the sidebar to manage employees, departments, attendance, leave requests and payroll.
+            </p>
+        </div>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/layout.js"></script>
+<script>
+    requireLogin();
+    renderLayout("dashboard");
+
+    async function loadDashboard() {
+        try {
+            const data = await apiRequest("/admin/dashboard");
+            document.getElementById("statsGrid").innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">${data.totalEmployees}</div>
+                    <div class="stat-label">Total Employees</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${data.totalDepartments}</div>
+                    <div class="stat-label">Departments</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${data.pendingLeaveRequests}</div>
+                    <div class="stat-label">Pending Leave Requests</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${data.presentToday}</div>
+                    <div class="stat-label">Present Today</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${data.absentToday}</div>
+                    <div class="stat-label">Absent Today</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">₹${data.totalPayrollThisMonth.toFixed(2)}</div>
+                    <div class="stat-label">Payroll Paid This Month</div>
+                </div>
+            `;
+        } catch (err) {
+            document.getElementById("statsGrid").innerHTML =
+                `<div class="empty-state">Failed to load dashboard: ${err.message}</div>`;
+        }
+    }
+
+    loadDashboard();
+</script>
+</body>
+</html>

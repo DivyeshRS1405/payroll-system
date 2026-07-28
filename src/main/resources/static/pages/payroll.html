@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Payroll - Payroll System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+    <div class="sidebar" id="sidebar"></div>
+
+    <div class="main-content">
+        <div class="topbar">
+            <h1>Payroll</h1>
+            <div class="user-badge" id="userBadge"></div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <h3>Generate Payroll</h3>
+            </div>
+            <form id="generateForm" style="display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 1; min-width: 180px;">
+                    <label for="employeeId">Employee</label>
+                    <select id="employeeId" required></select>
+                </div>
+                <div class="form-group" style="min-width: 120px;">
+                    <label for="month">Month (1-12)</label>
+                    <input type="number" id="month" min="1" max="12" required>
+                </div>
+                <div class="form-group" style="min-width: 120px;">
+                    <label for="year">Year</label>
+                    <input type="number" id="year" required>
+                </div>
+                <div class="form-group" style="min-width: 150px;">
+                    <label for="allowances">Extra Allowances</label>
+                    <input type="number" id="allowances" step="0.01" value="0">
+                </div>
+                <div class="form-group">
+                    <button type="submit" class="btn-primary">Generate</button>
+                </div>
+            </form>
+            <p class="error-msg" id="formError"></p>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <h3>Payroll History</h3>
+            </div>
+            <div class="form-group" style="max-width: 300px;">
+                <label for="viewEmployeeId">Select Employee</label>
+                <select id="viewEmployeeId" onchange="loadHistory()"></select>
+            </div>
+            <table>
+                <thead>
+                <tr>
+                    <th>Month/Year</th>
+                    <th>Basic</th>
+                    <th>Allowances</th>
+                    <th>Deductions</th>
+                    <th>Net Salary</th>
+                    <th>Present/Absent</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="payrollTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="payslipOverlay">
+    <div class="modal-box" style="width: 420px;">
+        <h3>Payslip</h3>
+        <div id="payslipContent"></div>
+        <div class="action-row">
+            <button type="button" class="btn-secondary" onclick="closePayslip()">Close</button>
+            <button type="button" class="btn-primary" onclick="window.print()">Print</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/layout.js"></script>
+<script>
+    requireLogin();
+    renderLayout("payroll");
+
+    const monthNames = ["", "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"];
+
+    async function loadEmployeesIntoSelects() {
+        const employees = await apiRequest("/employees");
+        const options = employees.map(e => `<option value="${e.id}">${e.fullName}</option>`).join("");
+        document.getElementById("employeeId").innerHTML = options;
+        document.getElementById("viewEmployeeId").innerHTML = options;
+        if (employees.length > 0) loadHistory();
+    }
+
+    document.getElementById("generateForm").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const errorMsg = document.getElementById("formError");
+        errorMsg.style.display = "none";
+
+        const payload = {
+            employeeId: parseInt(document.getElementById("employeeId").value),
+            month: parseInt(document.getElementById("month").value),
+            year: parseInt(document.getElementById("year").value),
+            allowances: parseFloat(document.getElementById("allowances").value) || 0
+        };
+
+        try {
+            await apiRequest("/payroll/generate", "POST", payload);
+            loadHistory();
+        } catch (err) {
+            errorMsg.textContent = err.message;
+            errorMsg.style.display = "block";
+        }
+    });
+
+    async function loadHistory() {
+        const employeeId = document.getElementById("viewEmployeeId").value;
+        const tbody = document.getElementById("payrollTableBody");
+        if (!employeeId) return;
+
+        try {
+            const records = await apiRequest(`/payroll/employee/${employeeId}`);
+            if (records.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">No payroll generated yet</div></td></tr>`;
+                return;
+            }
+            tbody.innerHTML = records
+                .sort((a, b) => (b.year - a.year) || (b.month - a.month))
+                .map(p => `
+                    <tr>
+                        <td>${monthNames[p.month]} ${p.year}</td>
+                        <td>₹${p.basicSalary.toFixed(2)}</td>
+                        <td>₹${p.allowances.toFixed(2)}</td>
+                        <td>₹${p.deductions.toFixed(2)}</td>
+                        <td><strong>₹${p.netSalary.toFixed(2)}</strong></td>
+                        <td>${p.presentDays} / ${p.absentDays}</td>
+                        <td><button class="btn-secondary" onclick="viewPayslip(${p.id})">View Payslip</button></td>
+                    </tr>
+                `).join("");
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">${err.message}</div></td></tr>`;
+        }
+    }
+
+    async function viewPayslip(payrollId) {
+        try {
+            const p = await apiRequest(`/payroll/${payrollId}/payslip`);
+            document.getElementById("payslipContent").innerHTML = `
+                <table style="width: 100%; font-size: 13px;">
+                    <tr><td>Employee</td><td><strong>${p.employeeName}</strong></td></tr>
+                    <tr><td>Month</td><td>${monthNames[p.month]} ${p.year}</td></tr>
+                    <tr><td>Present Days</td><td>${p.presentDays}</td></tr>
+                    <tr><td>Absent Days</td><td>${p.absentDays}</td></tr>
+                    <tr><td>Basic Salary</td><td>₹${p.basicSalary.toFixed(2)}</td></tr>
+                    <tr><td>Allowances</td><td>+ ₹${p.allowances.toFixed(2)}</td></tr>
+                    <tr><td>Deductions</td><td>- ₹${p.deductions.toFixed(2)}</td></tr>
+                    <tr style="border-top: 1px solid #ddd;">
+                        <td><strong>Net Salary</strong></td><td><strong>₹${p.netSalary.toFixed(2)}</strong></td>
+                    </tr>
+                    <tr><td>Generated On</td><td>${p.generatedOn}</td></tr>
+                </table>
+            `;
+            document.getElementById("payslipOverlay").classList.add("active");
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    function closePayslip() {
+        document.getElementById("payslipOverlay").classList.remove("active");
+    }
+
+    loadEmployeesIntoSelects();
+</script>
+</body>
+</html>

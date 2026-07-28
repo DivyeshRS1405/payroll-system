@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Employees - Payroll System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+    <div class="sidebar" id="sidebar"></div>
+
+    <div class="main-content">
+        <div class="topbar">
+            <h1>Employees</h1>
+            <div class="user-badge" id="userBadge"></div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <h3>All Employees</h3>
+                <button class="btn-primary" onclick="openModal()">+ Add Employee</button>
+            </div>
+            <table>
+                <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Designation</th>
+                    <th>Department</th>
+                    <th>Base Salary</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="employeeTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal-box">
+        <h3 id="modalTitle">Add Employee</h3>
+        <form id="employeeForm">
+            <input type="hidden" id="employeeId">
+            <div class="form-group">
+                <label for="fullName">Full Name</label>
+                <input type="text" id="fullName" required>
+            </div>
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" required>
+            </div>
+            <div class="form-group">
+                <label for="phone">Phone</label>
+                <input type="text" id="phone">
+            </div>
+            <div class="form-group">
+                <label for="designation">Designation</label>
+                <input type="text" id="designation">
+            </div>
+            <div class="form-group">
+                <label for="baseSalary">Base Salary (monthly)</label>
+                <input type="number" id="baseSalary" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label for="dateOfJoining">Date of Joining</label>
+                <input type="date" id="dateOfJoining">
+            </div>
+            <div class="form-group">
+                <label for="departmentId">Department</label>
+                <select id="departmentId" required></select>
+            </div>
+            <p class="error-msg" id="formError"></p>
+            <div class="action-row">
+                <button type="button" class="btn-secondary" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/layout.js"></script>
+<script>
+    requireLogin();
+    renderLayout("employees");
+
+    let departmentsCache = [];
+
+    async function loadDepartmentsIntoSelect() {
+        departmentsCache = await apiRequest("/departments");
+        const select = document.getElementById("departmentId");
+        select.innerHTML = departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join("");
+    }
+
+    async function loadEmployees() {
+        const tbody = document.getElementById("employeeTableBody");
+        try {
+            const employees = await apiRequest("/employees");
+            if (employees.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state">No employees yet</div></td></tr>`;
+                return;
+            }
+            tbody.innerHTML = employees.map(emp => `
+                <tr>
+                    <td>${emp.fullName}</td>
+                    <td>${emp.email}</td>
+                    <td>${emp.designation || "-"}</td>
+                    <td>${emp.departmentName || "-"}</td>
+                    <td>₹${emp.baseSalary.toFixed(2)}</td>
+                    <td>
+                        <button class="btn-secondary" onclick='editEmployee(${JSON.stringify(emp)})'>Edit</button>
+                        <button class="btn-danger" onclick="deleteEmployee(${emp.id})">Delete</button>
+                    </td>
+                </tr>
+            `).join("");
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state">${err.message}</div></td></tr>`;
+        }
+    }
+
+    async function openModal() {
+        document.getElementById("modalTitle").textContent = "Add Employee";
+        document.getElementById("employeeForm").reset();
+        document.getElementById("employeeId").value = "";
+        document.getElementById("formError").style.display = "none";
+        await loadDepartmentsIntoSelect();
+        document.getElementById("modalOverlay").classList.add("active");
+    }
+
+    async function editEmployee(emp) {
+        document.getElementById("modalTitle").textContent = "Edit Employee";
+        await loadDepartmentsIntoSelect();
+
+        document.getElementById("employeeId").value = emp.id;
+        document.getElementById("fullName").value = emp.fullName;
+        document.getElementById("email").value = emp.email;
+        document.getElementById("phone").value = emp.phone || "";
+        document.getElementById("designation").value = emp.designation || "";
+        document.getElementById("baseSalary").value = emp.baseSalary;
+        document.getElementById("dateOfJoining").value = emp.dateOfJoining || "";
+
+        const dept = departmentsCache.find(d => d.name === emp.departmentName);
+        if (dept) document.getElementById("departmentId").value = dept.id;
+
+        document.getElementById("modalOverlay").classList.add("active");
+    }
+
+    function closeModal() {
+        document.getElementById("modalOverlay").classList.remove("active");
+    }
+
+    async function deleteEmployee(id) {
+        if (!confirm("Delete this employee?")) return;
+        try {
+            await apiRequest(`/employees/${id}`, "DELETE");
+            loadEmployees();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    document.getElementById("employeeForm").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const id = document.getElementById("employeeId").value;
+        const payload = {
+            fullName: document.getElementById("fullName").value,
+            email: document.getElementById("email").value,
+            phone: document.getElementById("phone").value,
+            designation: document.getElementById("designation").value,
+            baseSalary: parseFloat(document.getElementById("baseSalary").value),
+            dateOfJoining: document.getElementById("dateOfJoining").value || null,
+            departmentId: parseInt(document.getElementById("departmentId").value)
+        };
+
+        try {
+            if (id) {
+                await apiRequest(`/employees/${id}`, "PUT", payload);
+            } else {
+                await apiRequest("/employees", "POST", payload);
+            }
+            closeModal();
+            loadEmployees();
+        } catch (err) {
+            const errorMsg = document.getElementById("formError");
+            errorMsg.textContent = err.message;
+            errorMsg.style.display = "block";
+        }
+    });
+
+    loadEmployees();
+</script>
+</body>
+</html>

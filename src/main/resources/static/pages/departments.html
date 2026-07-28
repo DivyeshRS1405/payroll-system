@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Departments - Payroll System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+    <div class="sidebar" id="sidebar"></div>
+
+    <div class="main-content">
+        <div class="topbar">
+            <h1>Departments</h1>
+            <div class="user-badge" id="userBadge"></div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <h3>All Departments</h3>
+                <button class="btn-primary" onclick="openModal()">+ Add Department</button>
+            </div>
+            <table>
+                <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Description</th>
+                    <th>Employees</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="departmentTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal-box">
+        <h3 id="modalTitle">Add Department</h3>
+        <form id="departmentForm">
+            <input type="hidden" id="departmentId">
+            <div class="form-group">
+                <label for="name">Department Name</label>
+                <input type="text" id="name" required>
+            </div>
+            <div class="form-group">
+                <label for="description">Description</label>
+                <textarea id="description" rows="3"></textarea>
+            </div>
+            <p class="error-msg" id="formError"></p>
+            <div class="action-row">
+                <button type="button" class="btn-secondary" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/layout.js"></script>
+<script>
+    requireLogin();
+    renderLayout("departments");
+
+    async function loadDepartments() {
+        const tbody = document.getElementById("departmentTableBody");
+        try {
+            const departments = await apiRequest("/departments");
+            if (departments.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state">No departments yet</div></td></tr>`;
+                return;
+            }
+            tbody.innerHTML = departments.map(d => `
+                <tr>
+                    <td>${d.name}</td>
+                    <td>${d.description || "-"}</td>
+                    <td>${d.totalEmployees}</td>
+                    <td>
+                        <button class="btn-secondary" onclick='editDepartment(${JSON.stringify(d)})'>Edit</button>
+                        <button class="btn-danger" onclick="deleteDepartment(${d.id})">Delete</button>
+                    </td>
+                </tr>
+            `).join("");
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state">${err.message}</div></td></tr>`;
+        }
+    }
+
+    function openModal() {
+        document.getElementById("modalTitle").textContent = "Add Department";
+        document.getElementById("departmentForm").reset();
+        document.getElementById("departmentId").value = "";
+        document.getElementById("formError").style.display = "none";
+        document.getElementById("modalOverlay").classList.add("active");
+    }
+
+    function editDepartment(department) {
+        document.getElementById("modalTitle").textContent = "Edit Department";
+        document.getElementById("departmentId").value = department.id;
+        document.getElementById("name").value = department.name;
+        document.getElementById("description").value = department.description || "";
+        document.getElementById("modalOverlay").classList.add("active");
+    }
+
+    function closeModal() {
+        document.getElementById("modalOverlay").classList.remove("active");
+    }
+
+    async function deleteDepartment(id) {
+        if (!confirm("Delete this department?")) return;
+        try {
+            await apiRequest(`/departments/${id}`, "DELETE");
+            loadDepartments();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    document.getElementById("departmentForm").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const id = document.getElementById("departmentId").value;
+        const payload = {
+            name: document.getElementById("name").value,
+            description: document.getElementById("description").value
+        };
+
+        try {
+            if (id) {
+                await apiRequest(`/departments/${id}`, "PUT", payload);
+            } else {
+                await apiRequest("/departments", "POST", payload);
+            }
+            closeModal();
+            loadDepartments();
+        } catch (err) {
+            const errorMsg = document.getElementById("formError");
+            errorMsg.textContent = err.message;
+            errorMsg.style.display = "block";
+        }
+    });
+
+    loadDepartments();
+</script>
+</body>
+</html>

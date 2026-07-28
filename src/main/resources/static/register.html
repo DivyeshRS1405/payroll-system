@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Payroll System - Register</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="login-wrapper">
+    <div class="login-box">
+        <h1>Create Account</h1>
+        <p>Register a new user</p>
+
+        <form id="registerForm">
+            <div class="form-group">
+                <label for="fullName">Full Name</label>
+                <input type="text" id="fullName" required>
+            </div>
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" required minlength="6">
+            </div>
+            <div class="form-group">
+                <label for="role">Role</label>
+                <select id="role">
+                    <option value="EMPLOYEE">Employee</option>
+                    <option value="ADMIN">Admin</option>
+                </select>
+            </div>
+            <button type="submit" class="btn-primary">Register</button>
+            <p class="error-msg" id="errorMsg"></p>
+        </form>
+
+        <p class="link-text">Already have an account? <a href="/index.html">Login here</a></p>
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+    document.getElementById("registerForm").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const errorMsg = document.getElementById("errorMsg");
+        errorMsg.style.display = "none";
+
+        const payload = {
+            fullName: document.getElementById("fullName").value,
+            email: document.getElementById("email").value,
+            password: document.getElementById("password").value,
+            role: document.getElementById("role").value
+        };
+
+        try {
+            const data = await apiRequest("/auth/register", "POST", payload);
+            localStorage.setItem("token", data.token);
+            localStorage.setItem("role", data.role);
+            localStorage.setItem("email", data.email);
+
+            if (data.role === "ADMIN") {
+                window.location.href = "/pages/dashboard.html";
+            } else {
+                window.location.href = "/pages/my-attendance.html";
+            }
+        } catch (err) {
+            errorMsg.textContent = err.message;
+            errorMsg.style.display = "block";
+        }
+    });
+</script>
+</body>
+</html>
